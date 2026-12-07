@@ -724,11 +724,13 @@ td.eq-c{text-align:center;font-variant-numeric:tabular-nums;min-width:42px;borde
     <label class="s4">Link do achado<span class="lkf"><input class="in" type="url" inputmode="url" data-a="linkAch" placeholder="https://… (ex.: achado no e-CGU)"><a class="lk" data-tl="a" target="_blank" rel="noopener noreferrer" title="Testar o link" aria-label="Testar o link" hidden></a></span></label>
    </div></fieldset>
    <fieldset><legend>Acompanhamento</legend><div class="gr">
-    <label class="s2">Situação<select class="in" data-a="situacao"></select></label>
-    <p class="s2 calc" id="achCalc"></p>
+    <label class="s2">Conta como recomendação?<select class="in" data-a="rec"><option value="sim">Sim — acompanhar situação e ofícios aqui</option><option value="nao">Não — só para recorrência (recomendações na aba Benefícios)</option></select></label>
+    <p class="s2 sub" id="achRecTx" style="margin:auto 0 6px"></p>
+    <label class="s2 ach-sorec">Situação<select class="in" data-a="situacao"></select></label>
+    <p class="s2 calc ach-sorec" id="achCalc"></p>
     <label class="s4">Benefício esperado<textarea class="in" data-a="beneficio" rows="2"></textarea></label>
    </div></fieldset>
-   <fieldset><legend>Validação de benefícios</legend><div class="gr">
+   <fieldset class="ach-sorec"><legend>Validação de benefícios</legend><div class="gr">
     <label>Data do ofício à auditada<input class="in" data-a="ofVal" type="date"></label>
     <label class="s3">Link do ofício à auditada<span class="lkf"><input class="in" type="url" inputmode="url" data-a="ofValLink" placeholder="https://…"><a class="lk" data-tl="a" target="_blank" rel="noopener noreferrer" title="Testar o link" aria-label="Testar o link" hidden></a></span></label>
     <label>Data do ofício resposta da auditada<input class="in" data-a="ofResp" type="date"></label>
@@ -1048,7 +1050,7 @@ const XL= {
 
 
 /* ===== Identidade do app ===== */
-const APP={id:'controle-auditorias',nome:'Subchefia de Auditoria Interna Governamental - Controles',arquivo:'controle-auditorias.json',versao:'Versão 1.15.0 - 04/12/2026'};
+const APP={id:'controle-auditorias',nome:'Subchefia de Auditoria Interna Governamental - Controles',arquivo:'controle-auditorias.json',versao:'Versão 1.16.0 - 07/12/2026'};
 document.title=APP.nome;document.getElementById('appNome').textContent=APP.nome;document.getElementById('stVer').textContent=APP.versao;
 
 /* ===== Regras dos avisos por e-mail (o mesmo código roda na página e no Google Apps Script) =====
@@ -2265,7 +2267,11 @@ const dAud=(a,k)=>{const d=a&&a.docs&&a.docs[k]||{};return d.exec||d.plan||''};
 const PZ_ACH0={rf:7,rp:90,rpRf:15,mon:90,ofVal:30,ofResp:3,ofCom:30};
 const PZ_ACH_TX=[['rf','Avaliar o Relatório Final','dias após o Envio do Relatório Final (situação Relatório Preliminar)'],['rp','Ofício à auditada','dias após o Envio do Relatório Preliminar (situação Finalizado Preliminar)'],['rpRf','Ofício à auditada','dias após o Envio do Relatório Final (situação Finalizado Preliminar) — vale a data mais tardia entre esta e a da linha anterior'],['mon','Ofício à auditada','dias após o Término do monitoramento (Monitoramento e Recomendação implementada / parcialmente / não implementada)'],['ofVal','Ofício resposta da auditada','dias após o Ofício à auditada'],['ofResp','Ofício de envio à Comissão','dias após o Ofício resposta da auditada'],['ofCom','Ofício de validação do benefício','dias após o Ofício de envio à Comissão']];
 const pzAch=k=>{const v=(((DADOS.listasAch||{}).prazos)||{})[k];return v==null||v===''||isNaN(+v)?PZ_ACH0[k]:+v};
+/* v1.15.0 (07/12, pedido do usuário): achado com rec==='nao' NÃO é recomendação — fica só para recorrência; situação e ofícios
+   passam a ser controlados na aba Benefícios. Sem o campo (achados antigos) = 'sim'. */
+const achRec=x=>!x||x.rec!=='nao';
 function statusAch(x){
+ if(!achRec(x))return{passo:'',prazo:'',c:'sub',txt:'Só recorrência',nota:'não conta como recomendação (recomendações na aba Benefícios)',ord:1e6+2};
  const a=audDe(x.aud),t=sitTipo(x.situacao);
  /* 26/11 (pedido do usuário): Ofício à auditada → Ofício resposta da auditada (30 dias) → Ofício de envio à Comissão (3 dias)
     → Ofício de validação do benefício (30 dias) → resultado "Benefício validado" ou "não validado" = Concluído */
@@ -2363,10 +2369,11 @@ $('rTbl').onkeydown=e=>{const r=e.target.closest('tr.rlin');if(r&&(e.key==='Ente
 const pillN=(n,t,on)=>`<span class="pill" style="--pc:${on?'#b26a00':'#5b6761'}">${n} de ${t}</span>`;
 function detAch(x){
  const c=(l,v,cl)=>`<div${cl?` class="${cl}"`:''}><dt>${l}</dt><dd>${v||'<span class="sub">—</span>'}</dd></div>`;
- return`<dl class="det-ach">${c('Critério principal',esc(x.criterio),'w2')}${c('Situação',pillSit(x.situacao))}
+ const OFS=achRec(x)?`${c('Ofício à auditada',x.ofVal||x.ofValLink?(dt(x.ofVal)||'')+' '+lnk(x.ofValLink,'Abrir o ofício à auditada'):'')}${c('Ofício resposta da auditada',x.ofResp||x.ofRespLink?(dt(x.ofResp)||'')+' '+lnk(x.ofRespLink,'Abrir o ofício resposta'):'')}${c('Ofício de envio à Comissão',x.ofCom||x.ofComLink?(dt(x.ofCom)||'')+' '+lnk(x.ofComLink,'Abrir o ofício à Comissão'):'')}${c('Ofício de validação do benefício',x.ofBen||x.ofBenLink?(dt(x.ofBen)||'')+' '+lnk(x.ofBenLink,'Abrir o ofício de validação'):'')}${c('Resultado',x.benVal?`<b class="${x.benVal==='Benefício validado'?'ok':'late'}">${esc(x.benVal)}</b>`:'')}`:c('Conta como recomendação','Não — só para recorrência; recomendações e ofícios na aba Benefícios','w4');
+ return`<dl class="det-ach">${c('Critério principal',esc(x.criterio),'w2')}${achRec(x)?c('Situação',pillSit(x.situacao)):c('Situação','<span class="sub">só recorrência</span>')}
 ${c('Benefício esperado',esc(x.beneficio),'w3')}
 ${(S=>c('Próximo passo',esc(S.passo)+(S.prazo?` — prazo ${dt(S.prazo)}`:'')+(S.nota?`<br><span class="sub">${esc(S.nota)}</span>`:''),'w2')+c('Status',stHtml(S)))(statusAch(x))}
-${c('Ofício à auditada',x.ofVal||x.ofValLink?(dt(x.ofVal)||'')+' '+lnk(x.ofValLink,'Abrir o ofício à auditada'):'')}${c('Ofício resposta da auditada',x.ofResp||x.ofRespLink?(dt(x.ofResp)||'')+' '+lnk(x.ofRespLink,'Abrir o ofício resposta'):'')}${c('Ofício de envio à Comissão',x.ofCom||x.ofComLink?(dt(x.ofCom)||'')+' '+lnk(x.ofComLink,'Abrir o ofício à Comissão'):'')}${c('Ofício de validação do benefício',x.ofBen||x.ofBenLink?(dt(x.ofBen)||'')+' '+lnk(x.ofBenLink,'Abrir o ofício de validação'):'')}${c('Resultado',x.benVal?`<b class="${x.benVal==='Benefício validado'?'ok':'late'}">${esc(x.benVal)}</b>`:'')}
+${OFS}
 ${c('Link do achado',x.linkAch?lnk(x.linkAch,'Abrir o achado'):'','w2')}
 ${c('Observações gerais',esc(x.obs||'').replace(/\n/g,'<br>'),'w4')}
 <div class="acoes"><button type="button" class="btn pri btn-p" data-each="${x.id}">Editar</button></div></dl>`;
@@ -2380,7 +2387,8 @@ const opc=(sel,L,v)=>{const X=[...new Set(L.concat(v?[v]:[]))];sel.innerHTML='<o
 /* ----- cadastro de achado ----- */
 let achEd=null;
 const fA=k=>$('achF').querySelector(`[data-a="${k}"]`);
-function calcAch(){const x={aud:+fA('aud').value||null,situacao:fA('situacao').value,ofVal:fA('ofVal').value,ofResp:fA('ofResp').value,ofCom:fA('ofCom').value,ofBen:fA('ofBen').value,benVal:fA('benVal').value},S=statusAch(x);
+function achRecUi(){const n=fA('rec').value==='nao';$('achF').querySelectorAll('.ach-sorec').forEach(e=>{e.hidden=n});$('achRecTx').textContent=n?'Situação e ofícios de validação ficam na aba Benefícios; este achado não entra no indicador de recomendações.':'Mesma lógica de antes: situação, ofícios de validação e indicador de recomendações.'}
+function calcAch(){achRecUi();const x={rec:fA('rec').value,aud:+fA('aud').value||null,situacao:fA('situacao').value,ofVal:fA('ofVal').value,ofResp:fA('ofResp').value,ofCom:fA('ofCom').value,ofBen:fA('ofBen').value,benVal:fA('benVal').value},S=statusAch(x);
  $('achCalc').innerHTML=S.passo?`Próximo passo: <b>${esc(S.passo)}</b>${S.prazo?` — prazo <b>${dt(S.prazo)}</b>`:''} · ${stHtml(S)}${S.nota?` <span class="sub">(${esc(S.nota)})</span>`:''}`:'Escolha a auditoria e a situação para ver o próximo passo.'}
 const ACH_CAMPOS=['n','sistema','sintese','criterio','linkAch','beneficio','ofVal','ofValLink','ofResp','ofRespLink','ofCom','ofComLink','ofBen','ofBenLink','benVal','obs'];  /* v8.1: saiu "Comunicação à unidade" (link, prazoResp, docResp ficam guardados) */
 function proxN(aud){return Math.max(0,...(DADOS.achados||[]).filter(x=>x.aud===aud&&x.id!==achEd).map(x=>+x.n||0))+1}
@@ -2391,10 +2399,13 @@ function abrirAch(id,audPadrao){
  $('lSis').innerHTML=[...new Set(L.sistemas.concat((DADOS.achados||[]).map(a=>a.sistema).filter(Boolean)))].map(s=>`<option value="${esc(s)}">`).join('');
  ACH_CAMPOS.forEach(k=>{fA(k).value=x&&x[k]!=null?x[k]:''});testaLinks();
  const a=x?x.aud:(audPadrao||(AFIL.aud?+AFIL.aud:''));fA('aud').value=a||'';if(!x&&a)fA('n').value=proxN(a);
+ fA('rec').value=x?(achRec(x)?'sim':'nao'):recPadrao(a);
  calcAch();$('ach').showModal();$('ach').querySelector('.ed-c').scrollTop=0;
 }
-fA('aud').onchange=()=>{if(!achEd&&fA('aud').value)fA('n').value=proxN(+fA('aud').value)};
-['aud','situacao','ofVal','ofResp','ofCom','ofBen','benVal'].forEach(k=>{fA(k).addEventListener('input',calcAch);fA(k).addEventListener('change',calcAch)});
+/* padrão do campo num achado novo: 'nao' se a auditoria já tem recomendações na aba Benefícios; senão o do último achado dela; senão 'sim' */
+function recPadrao(aud){if(!aud)return'sim';if((DADOS.recomendacoes||[]).some(r=>String(r.aud)===String(aud)))return'nao';const L=(DADOS.achados||[]).filter(x=>x.aud===+aud).sort((p,q)=>String(q.criado||'').localeCompare(String(p.criado||'')));return L.length?(achRec(L[0])?'sim':'nao'):'sim'}
+fA('aud').onchange=()=>{if(!achEd&&fA('aud').value){fA('n').value=proxN(+fA('aud').value);fA('rec').value=recPadrao(+fA('aud').value);calcAch()}};
+['rec','aud','situacao','ofVal','ofResp','ofCom','ofBen','benVal'].forEach(k=>{fA(k).addEventListener('input',calcAch);fA(k).addEventListener('change',calcAch)});
 $('aNovo').onclick=()=>abrirAch(null);
 $('achF').onsubmit=e=>{e.preventDefault();
  const req=(k,m)=>{const i=fA(k);if(!String(i.value).trim()){i.focus();i.setCustomValidity(m);i.reportValidity();i.setCustomValidity('');return false}return true};
@@ -2403,7 +2414,8 @@ $('achF').onsubmit=e=>{e.preventDefault();
  if((DADOS.achados||[]).some(x=>x.aud===aud&&+x.n===n&&x.id!==achEd)){const i=fA('n');i.focus();i.setCustomValidity('Já existe o achado nº '+n+' nesta auditoria.');i.reportValidity();i.setCustomValidity('');return}
  /* campos que saíram da tela (data limite, última manifestação, nº do documento) continuam guardados no achado */
  const ant=achEd?(DADOS.achados||[]).find(x=>x.id===achEd)||{}:{},o={};['limite','manifest','doc','link','prazoResp','docResp'].forEach(k=>{if(ant[k]!=null)o[k]=ant[k]});o.aud=aud;o.n=n;
- ['assunto','situacao'].concat(ACH_CAMPOS.filter(k=>k!=='n')).forEach(k=>{let v=String(fA(k).value).trim();if(/link/i.test(k)&&v)v=safeUrl(v)||v;if(v)o[k]=v});
+ const soRec=['situacao','ofVal','ofValLink','ofResp','ofRespLink','ofCom','ofComLink','ofBen','ofBenLink','benVal'],ehRec=fA('rec').value!=='nao';if(!ehRec)o.rec='nao';
+ ['assunto','situacao'].concat(ACH_CAMPOS.filter(k=>k!=='n')).forEach(k=>{if(!ehRec&&soRec.includes(k))return;let v=String(fA(k).value).trim();if(/link/i.test(k)&&v)v=safeUrl(v)||v;if(v)o[k]=v});
  DADOS.achados=DADOS.achados||[];const agora=new Date().toISOString();
  if(achEd){const i=DADOS.achados.findIndex(x=>x.id===achEd);o.id=achEd;o.criado=DADOS.achados[i].criado;DADOS.achados[i]=o}else{o.id=Date.now()*100+Math.floor(Math.random()*100);o.criado=agora;DADOS.achados.push(o);ABERTOS.add(o.id);AUD_AB.add(o.aud)}
  o.alterado=agora;$('ach').close();renderAch();Store.touch()};
@@ -3523,7 +3535,7 @@ function indRecsDados(){const out=[];
  const pon=(x,c,orig)=>{const a=audDe(x.aud);if(!a||a.cancelada)return;const k=c==='fprel'?'rf_envio':'mon_fim',d=a.docs&&a.docs[k]&&a.docs[k].exec||'';if(!d)return;
   out.push({x,a,sg:curto(a),c,d,orig,p:c==='nao'?0:c==='parc'?0.5:1})};
  (DADOS.recomendacoes||[]).forEach(x=>{const n=norm(x.situacao||''),c=/nao implementad/.test(n)?'nao':/preliminar/.test(n)?'fprel':/parcial/.test(n)?'parc':/implementad/.test(n)?'impl':'';if(c)pon(x,c,'ben')});
- (DADOS.achados||[]).forEach(x=>{const c=recClasse(x.situacao);if(c)pon(x,c,'ach')});
+ (DADOS.achados||[]).forEach(x=>{if(!achRec(x))return;const c=recClasse(x.situacao);if(c)pon(x,c,'ach')});
  return out}
 function indRecs(W){
  const L=indRecsDados(),hj=hoje(),anoH=hj.slice(0,4),anos=[...new Set(L.map(r=>r.d.slice(0,4)))].sort(),T='Recomendações implementadas';
@@ -3533,7 +3545,7 @@ function indRecs(W){
  const pts=DSH_MES.map((n,m)=>{const R=L.filter(r=>r.d.slice(0,7)===y+'-'+String(m+1).padStart(2,'0')),soma=R.reduce((t,r)=>t+r.p,0);
   return{m,R,n:R.length,soma,v:R.length?soma/R.length:null,cnt:k=>R.filter(r=>r.c===k).length}});
  const vals=pts.filter(p=>p.v!=null);
- const sub0=`Recomendações com resultado final — as da aba Benefícios e os achados da aba Achados (cada achado = uma recomendação) —, por mês, sem acumular: (Finalizado / Implementada no Preliminar + Implementada + ½ × Implementada parcialmente) ÷ total com resultado final. Mês do resultado: Envio do RF realizado (resolvidas no Preliminar) ou Término do monitoramento realizado (demais). Meta: ${Math.round(IND_RMETA*100)}%.`;
+ const sub0=`Recomendações com resultado final — as da aba Benefícios e os achados da aba Achados marcados como recomendação (cada um = uma recomendação; os marcados "só recorrência" não entram) —, por mês, sem acumular: (Finalizado / Implementada no Preliminar + Implementada + ½ × Implementada parcialmente) ÷ total com resultado final. Mês do resultado: Envio do RF realizado (resolvidas no Preliminar) ou Término do monitoramento realizado (demais). Meta: ${Math.round(IND_RMETA*100)}%.`;
  if(!vals.length)return dshPainel('inRec',T,sub0,chips+dshVazio('Nenhuma recomendação com resultado final em '+y+'.'));
  const H=260,pl=40,pr=12,pb=26,pt=22,cw=(W-pl-pr)/12,LO=0.8,ys=v=>pt+(H-pt-pb)*(1-(Math.max(v,LO)-LO)/(1-LO)),xs=m=>pl+cw*m+cw/2,bw=Math.min(34,cw*0.62);
  let svg=`<svg class="ds-svg" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Percentual mensal de recomendações implementadas, com a meta de ${Math.round(IND_RMETA*100)}%">`;

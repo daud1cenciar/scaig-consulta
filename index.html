@@ -418,6 +418,9 @@ html.ro #novo,html.ro #ctBtn,html.ro #aCfg,html.ro #aMat,html.ro #aNovo,html.ro 
 :root[data-theme="dark"] #roTag{background:#3a2c14;color:#f0c98a;border-color:#6b4f1e}
 html.ro .pg-tabs [data-page="auditorias"],html.ro .pg-tabs [data-page="achados"],html.ro .pg-tabs [data-page="equipe"]{display:none!important}
 /* consulta pública sem login (v1.15.0, 06/12): só Datas e Prazos, Painéis de Gestão e Indicadores; nada que edite ou exporte */
+/* v1.17.0: prazos por tipo */
+#ppTb .pp-dif{background:#fff4d6;border-color:#d9a400}
+.pp-t{font-size:12px;font-weight:600}
 html.pub .pg-tabs [data-page]:not([data-page="auditorias"]):not([data-page="equipe"]):not([data-page="dashboard"]):not([data-page="indicadores"]){display:none!important}
 html.ro.pub .pg-tabs [data-page="auditorias"],html.ro.pub .pg-tabs [data-page="equipe"]{display:inline-flex!important}
 html.pub #eqTabs [data-eqt]:not([data-eqt="escala"]):not([data-eqt="cap"]){display:none!important}
@@ -925,7 +928,7 @@ td.eq-c{text-align:center;font-variant-numeric:tabular-nums;min-width:42px;borde
    <div data-pane="pz" hidden>
     <p class="pz-qual" id="pzQual"></p>
     <p class="aviso">Quantos dias depois da data prevista da tarefa indicada vem cada tarefa (pode ser 0 ou negativo). Estes prazos são usados nas <b>auditorias novas</b>; as já cadastradas mantêm os prazos que têm. Em <b>Conta a partir de</b> dá para trocar a tarefa de referência (só tarefas anteriores na lista); nas auditorias já cadastradas as datas previstas não mudam — o prazo delas é ajustado à nova referência e fica marcado como alterado.</p>
-    <table class="dtab"><thead><tr><th>Tarefa</th><th>Conta a partir de</th><th>Prazo padrão (dias)</th><th class="c">Ações</th></tr></thead><tbody id="ppTb"></tbody></table>
+    <table class="dtab"><thead id="ppTh"><tr><th>Tarefa</th><th>Conta a partir de</th><th>Prazo padrão (dias)</th><th class="c">Ações</th></tr></thead><tbody id="ppTb"></tbody></table>
     <div class="tf-add"><b id="tfTit">Incluir tarefa</b><input class="in" id="tfNome" placeholder="Nome da tarefa" maxlength="120"><label>Depois de <select class="in" id="tfApos"></select></label><label>Fase <select class="in" id="tfFase"></select></label><label>Prazo (dias) <input class="in pp" id="tfPz" type="number" min="-999" max="3650" inputmode="numeric"></label><button type="button" class="btn" id="tfAdd">Incluir</button><button type="button" class="btn" id="tfCan" hidden>Cancelar</button></div>
     <p class="sub">A tarefa incluída conta a partir da tarefa que vem antes dela (dá para trocar em <b>Conta a partir de</b>). Nas auditorias já cadastradas ela entra com o prazo padrão e nenhuma outra data prevista muda. Ao excluir uma tarefa, quem contava a partir dela passa a contar da tarefa de referência dela, sem mudar as datas previstas já existentes. No ✎ dá para trocar o nome, a fase e a posição (Depois de) de qualquer tarefa, menos o <span id="tfInicio">Início da auditoria</span>. Tudo só vale ao <b>Salvar</b>.</p>
     <div id="tfExc"></div>
@@ -1050,7 +1053,7 @@ const XL= {
 
 
 /* ===== Identidade do app ===== */
-const APP={id:'controle-auditorias',nome:'Subchefia de Auditoria Interna Governamental - Controles',arquivo:'controle-auditorias.json',versao:'Versão 1.16.0 - 07/12/2026'};
+const APP={id:'controle-auditorias',nome:'Subchefia de Auditoria Interna Governamental - Controles',arquivo:'controle-auditorias.json',versao:'Versão 1.17.0 - 07/12/2026'};
 document.title=APP.nome;document.getElementById('appNome').textContent=APP.nome;document.getElementById('stVer').textContent=APP.versao;
 
 /* ===== Regras dos avisos por e-mail (o mesmo código roda na página e no Google Apps Script) =====
@@ -1507,7 +1510,7 @@ function mesclar(L,R,B){
  const trL=L.treina||{},trR=R.treina||{},trp=String(trL.prazosPadraoEm||'')>=String(trR.prazosPadraoEm||'')?trL:trR,
   trt=String((trL.tarefasCfg||{}).em||'')>=String((trR.tarefasCfg||{}).em||'')?trL.tarefasCfg:trR.tarefasCfg;
  const treina={prazosPadrao:trp.prazosPadrao||{},prazosPadraoEm:trp.prazosPadraoEm||'',basesPadrao:trp.basesPadrao||{},tarefasCfg:trt};
- return Object.assign({},R,L,{pedidosHoras:Object.assign({},R.pedidosHoras||{},L.pedidosHoras||{}),/* v1.12.0: gravado pelo script do e-mail */auditorias:aud,excluidas:exc,prazosPadrao:pp.prazosPadrao||{},prazosPadraoEm:pp.prazosPadraoEm||'',basesPadrao:pp.basesPadrao||{},contatos:ct,avisos:av,hhPadrao:hp.hhPadrao||{},hhPadraoEm:hp.hhPadraoEm||'',achados:junta(L.achados,R.achados,B&&B.achados),recomendacoes:junta(L.recomendacoes,R.recomendacoes,B&&B.recomendacoes),/* v1.14.0 */cfgBen:String((L.cfgBen||{}).em||'')>=String((R.cfgBen||{}).em||'')?L.cfgBen:R.cfgBen,oficios:junta(L.oficios,R.oficios,B&&B.oficios),listasAch:la,raeCfg:rc,tarefasCfg:tc,assess,treina,equipe:(()=>{const El=L.equipe||{},Er=R.equipe||{},m={};(Er.auditores||[]).concat(El.auditores||[]).forEach(x=>{const o=m[x.id];if(!o||String(x.alterado||'')>=String(o.alterado||''))m[x.id]=x});const cl=El.cfg||{},cr=Er.cfg||{};return{auditores:Object.values(m),cfg:String(cl.em||'')>=String(cr.em||'')?cl:cr}})(),paints:(()=>{const o=Object.assign({},R.paints||{});for(const[k,v] of Object.entries(L.paints||{}))if(!o[k]||String((v||{}).em||'')>=String((o[k]||{}).em||''))o[k]=v;return o})()});
+ return Object.assign({},R,L,{pedidosHoras:Object.assign({},R.pedidosHoras||{},L.pedidosHoras||{}),/* v1.12.0: gravado pelo script do e-mail */auditorias:aud,excluidas:exc,prazosPadrao:pp.prazosPadrao||{},prazosPadraoTipo:pp.prazosPadraoTipo||{},prazosPadraoEm:pp.prazosPadraoEm||'',basesPadrao:pp.basesPadrao||{},contatos:ct,avisos:av,hhPadrao:hp.hhPadrao||{},hhPadraoEm:hp.hhPadraoEm||'',achados:junta(L.achados,R.achados,B&&B.achados),recomendacoes:junta(L.recomendacoes,R.recomendacoes,B&&B.recomendacoes),/* v1.14.0 */cfgBen:String((L.cfgBen||{}).em||'')>=String((R.cfgBen||{}).em||'')?L.cfgBen:R.cfgBen,oficios:junta(L.oficios,R.oficios,B&&B.oficios),listasAch:la,raeCfg:rc,tarefasCfg:tc,assess,treina,equipe:(()=>{const El=L.equipe||{},Er=R.equipe||{},m={};(Er.auditores||[]).concat(El.auditores||[]).forEach(x=>{const o=m[x.id];if(!o||String(x.alterado||'')>=String(o.alterado||''))m[x.id]=x});const cl=El.cfg||{},cr=Er.cfg||{};return{auditores:Object.values(m),cfg:String(cl.em||'')>=String(cr.em||'')?cl:cr}})(),paints:(()=>{const o=Object.assign({},R.paints||{});for(const[k,v] of Object.entries(L.paints||{}))if(!o[k]||String((v||{}).em||'')>=String((o[k]||{}).em||''))o[k]=v;return o})()});
 }
 const $=id=>document.getElementById(id);
 /* Rodapé: data e hora da última gravação da base (por qualquer usuário) */
@@ -1574,7 +1577,10 @@ const situacao=a=>{
  const i=pendente(a);return i>=0?DOCS[i].fase:'Concluída';
 };
 const somaDias=(iso,n)=>{const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);const p=x=>String(x).padStart(2,'0');return String(d.getFullYear()).padStart(4,'0')+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())};
-const padrao=k=>{const C=cfgL(),v=(C.prazosPadrao||{})[k];if(Number.isFinite(v))return v;const d=DOCS.find(d=>d.k===k)||LST[LISTA].fixos.find(d=>d.k===k)||((C.tarefasCfg||{}).extras||[]).find(d=>d.k===k);return d&&Number.isFinite(d.padrao)?d.padrao:0};
+/* v1.17.0 (07/12, pedido do usuário): prazos padrão por TIPO de avaliação. prazosPadrao = Conformidade (e base); prazosPadraoTipo =
+   {Desempenho:{k:n}, Financeira:{k:n}} só com o que difere. PZ_TIPO = tipo da auditoria em cálculo (recalcular), quando não vem t. */
+let PZ_TIPO='';const PZ_TIPOS=['Conformidade','Desempenho','Financeira'];
+const padrao=(k,t=PZ_TIPO)=>{const C=cfgL();if(LISTA==='av'&&(t==='Desempenho'||t==='Financeira')){const o=((C.prazosPadraoTipo||{})[t]||{})[k];if(Number.isFinite(o))return o}const v=(C.prazosPadrao||{})[k];if(Number.isFinite(v))return v;const d=DOCS.find(d=>d.k===k)||LST[LISTA].fixos.find(d=>d.k===k)||((C.tarefasCfg||{}).extras||[]).find(d=>d.k===k);return d&&Number.isFinite(d.padrao)?d.padrao:0};
 /* Datas previstas em cadeia: âncora = prevista do 1º documento; depois, prevista do anterior + prazo */
 function prever(ancora,prazos){const r={};DOCS.forEach((d,i)=>{if(!i){r[d.k]=ancora||'';return}const b=r[d.base],n=prazos[d.k];r[d.k]=b&&Number.isFinite(n)?somaDias(b,n):''});return r}
 /* Término dos trabalhos de campo previsto, vindo da planilha (guardado nas Observações) */
@@ -1601,7 +1607,8 @@ function migrar(a){
   else{x.prazo=padrao(d.k);r[d.k]=b?somaDias(b,x.prazo):''}});
 }
 /* Garante prazos e datas previstas de cada auditoria (converte o formato antigo com data de início) */
-function recalcular(a){
+function recalcular(a){const t0=PZ_TIPO;PZ_TIPO=a&&a.tipo==='Conformidade (Obra)'?'Conformidade':(a&&a.tipo||'');try{return recalcular0(a)}finally{PZ_TIPO=t0}}
+function recalcular0(a){
  if(a.tipo==='Conformidade (Obra)')a.tipo='Conformidade';
  if(ehSimples(a)){a.docs=a.docs||{};return}
  const kd=kindOf(a);usaLista(kd);
@@ -1681,10 +1688,10 @@ function consHtml(a){const p=pctCons(a),t=p>=100?{t:'Concluída',c:'ok'}:a.cFim?
 <tr><td class="dn">Execução atual</td><td><span class="pct-b"><span style="width:${p}%"></span></span> ${p}%</td></tr><tr><td class="dn">Status</td><td><span class="${t.c}">${esc(a.cancelada?'—':t.t)}</span></td></tr></tbody></table>`}
 function detalhe(a){
  const R=realAud(a);let fase='';
- const docs=ehSimples(a)?'':DOCS.map((d,i)=>{const x=doc(a,d.k),r=R[d.k],t=a.cancelada&&!x.exec?{t:'—',c:'sub'}:atraso(x),alt=i&&Number.isFinite(x.prazo)&&x.prazo!==padrao(d.k);
+ const docs=ehSimples(a)?'':DOCS.map((d,i)=>{const x=doc(a,d.k),r=R[d.k],t=a.cancelada&&!x.exec?{t:'—',c:'sub'}:atraso(x),alt=i&&Number.isFinite(x.prazo)&&x.prazo!==padrao(d.k,a.tipo);
   const cab=d.fase!==fase?`<tr class="fsr"><td colspan="7">${esc(d.fase)}</td></tr>`:'';fase=d.fase;
   return cab+`<tr><td class="dn">${esc(d.nome)}${x.exec&&x.incl?`<div class="incl-l"><span class="incl" title="${esc(x.num||NOTA_INCL)}">incluída depois</span></div>`:''}</td>
-<td class="n">${i?(Number.isFinite(x.prazo)?pl(x.prazo,'dia','dias'):'—'):'<span class="sub">inicial</span>'}${alt?`<div class="alt" title="Prazo padrão: ${pl(padrao(d.k),'dia','dias')}">alterado</div>`:''}</td>
+<td class="n">${i?(Number.isFinite(x.prazo)?pl(x.prazo,'dia','dias'):'—'):'<span class="sub">inicial</span>'}${alt?`<div class="alt" title="Prazo padrão: ${pl(padrao(d.k,a.tipo),'dia','dias')}">alterado</div>`:''}</td>
 <td>${dt(x.plan)||'<span class="sub">—</span>'}</td>
 <td>${x.exec?`<span class="ok">${dt(x.exec)}</span>`:r.d&&!a.cancelada?`<span class="prev" title="Previsão: ainda não realizado">${dt(r.d)}</span>`:'<span class="sub">—</span>'}</td>
 <td><span class="${t.c}">${esc(t.t)}</span></td>
@@ -1811,7 +1818,7 @@ function edSecoes(){const k=edKind(),cons=$('eVert').value!=='Avaliação';
 /* trocou vertente ou tipo: refaz a tabela de tarefas se mudou a lista (dados da auditoria aberta quando é a mesma lista) */
 function edTrocaKind(){const k=edKind();edSecoes();if(k===EDK_L)return;EDK_L=k;montaEdDocs();
  const a=editando?DADOS.auditorias.find(x=>x.id===editando):null,v=a&&kindOf(a)===k?a:{};
- camposDoc().forEach(i=>{let x=doc(v,i.dataset.doc)[i.dataset.df];if(i.dataset.df==='prazo'&&!Number.isFinite(x))x=padrao(i.dataset.doc);i.value=x==null?'':x});
+ camposDoc().forEach(i=>{let x=doc(v,i.dataset.doc)[i.dataset.df];if(i.dataset.df==='prazo'&&!Number.isFinite(x))x=padrao(i.dataset.doc,edTipo());i.value=x==null?'':x});
  prevLinks();recalcEditor()}
 /* v9.0: a tabela de tarefas do formulário é montada ao abrir (lista da Avaliação ou do Assessoramento; antes era montada uma vez só) */
 let EDK_L='av';const edL=()=>usaLista(EDK_L);
@@ -1833,7 +1840,7 @@ function prevLinks(){$('edC').querySelectorAll('[data-prev]').forEach(a=>{const 
 const anoIncompleto=i=>i.type==='date'&&i.value&&!(i.value.slice(0,4)>='1900'&&i.value.slice(0,4)<='2200');
 $('edC').addEventListener('input',e=>{const t=e.target;if(t.dataset.doc==='arq_sig'&&t.dataset.df==='exec'&&t.value){const c=document.querySelector('#ed [data-f="arquivado"]');if(c)c.checked=true}});
 $('edC').addEventListener('input',e=>{if(e.target.type==='url')prevLinks();if(anoIncompleto(e.target))return;if(e.target.dataset.df==='plan'){acertarPeloPlano(e.target);return}if(e.target.dataset.df==='prazo'){acertarPeloPrazo(e.target.dataset.doc);return}if(e.target.dataset.df==='exec')recalcEditor()});
-$('edC').addEventListener('click',e=>{const b=e.target.closest('[data-volta]');if(!b)return;$('edC').querySelector(`[data-doc="${b.dataset.volta}"][data-df="prazo"]`).value=padrao(b.dataset.volta);acertarPeloPrazo(b.dataset.volta)});
+$('edC').addEventListener('click',e=>{const b=e.target.closest('[data-volta]');if(!b)return;$('edC').querySelector(`[data-doc="${b.dataset.volta}"][data-df="prazo"]`).value=padrao(b.dataset.volta,edTipo());acertarPeloPrazo(b.dataset.volta)});
 const valEd=(k,f)=>$('edC').querySelector(`[data-doc="${k}"][data-df="${f}"]`);
 function prazosEditor(){edL();const pr={};DOCS.forEach((d,i)=>{if(!i)return;const v=valEd(d.k,'prazo').value;pr[d.k]=v===''?NaN:(parseInt(v,10)||0)});return pr}
 /* Datas previstas no formulário:
@@ -1850,7 +1857,7 @@ function cadeiaInteira(){edL();const p2=prever(valEd(D0,'plan').value,prazosEdit
 function desloca(desde,delta,pula){edL();if(!delta)return;DOCS.forEach((d,i)=>{if(i<desde||d.k===pula||feito(d.k))return;const x=valEd(d.k,'plan');if(x.value)x.value=somaDias(x.value,delta)})}
 function recalcEditor(){if(EDK_L==='cs')return;edL();
  const anc=valEd(D0,'plan').value,pr=prazosEditor();
- DOCS.forEach((d,i)=>{if(!i)return;const p=padrao(d.k),v=pr[d.k];
+ DOCS.forEach((d,i)=>{if(!i)return;const p=padrao(d.k,edTipo()),v=pr[d.k];
   const inp=valEd(d.k,'prazo'),b=$('edC').querySelector(`[data-volta="${d.k}"]`),dif=Number.isFinite(v)&&v!==p;inp.classList.toggle('altd',dif);b.hidden=!dif;b.title='Voltar ao padrão ('+pl(p,'dia','dias')+')';inp.title=dif?'Alterado: o padrão é '+pl(p,'dia','dias'):'Padrão: '+pl(p,'dia','dias')});
  const ex={};DOCS.forEach(d=>ex[d.k]=valEd(d.k,'exec').value);
  const R=projetar(anc,pr,ex);
@@ -1897,7 +1904,10 @@ function hhEditor(){
  $('hhTp').innerHTML=fmtH(tp);$('hhTr').innerHTML=fmtH(tr);$('edHHsem').hidden=!!tipo;
 }
 $('edHH').addEventListener('input',e=>{if(e.target.dataset.hf==='hr')e.target.dataset.mao=1;hhEditor()});$('edHH').addEventListener('click',e=>{const b=e.target.closest('[data-hvolta]');if(b){$('edHH').querySelector(`[data-hh="${b.dataset.hvolta}"][data-hf="h"]`).value=hhPad(b.dataset.hvolta);hhEditor();return}
- const c=e.target.closest('[data-hrvolta]');if(c){delete $('edHH').querySelector(`[data-hh="${c.dataset.hrvolta}"][data-hf="hr"]`).dataset.mao;hhEditor()}});$('eTipo').addEventListener('change',()=>{hhEditor();edTrocaKind()});
+ const c=e.target.closest('[data-hrvolta]');if(c){delete $('edHH').querySelector(`[data-hh="${c.dataset.hrvolta}"][data-hf="hr"]`).dataset.mao;hhEditor()}});$('eTipo').addEventListener('change',()=>{const t0=$('eTipo').dataset.ant||'',t1=$('eTipo').value;$('eTipo').dataset.ant=t1;hhEditor();edTrocaKind();
+ /* v1.17.0: trocou o tipo da avaliação — prazos ainda iguais ao padrão do tipo anterior passam ao padrão do novo (as datas previstas ainda não realizadas se ajustam) */
+ if(t0!==t1&&EDK_L==='av'){usaLista('av');let m=false;DOCS.forEach((d,i)=>{if(!i)return;const inp=valEd(d.k,'prazo');if(!inp)return;const a0=padrao(d.k,t0),a1=padrao(d.k,t1);if(a0!==a1&&String(inp.value)===String(a0)){inp.value=a1;m=true;acertarPeloPrazo(d.k)}});if(!m)recalcEditor()}});
+const edTipo=()=>{const e=$('eTipo');return e?e.value:''};
 $('eVert').addEventListener('change',()=>{if(!editando&&$('edC').querySelector('[data-f="ad"]').sugAD)$('edC').querySelector('[data-f="ad"]').sugAD();const t=$('eTipo').value;tipoOpts($('eVert').value);if([...$('eTipo').options].some(o=>o.value===t))$('eTipo').value=t;hhEditor();edTrocaKind()});
 let editando=null;
 /* ===== Prorrogações (26/11, pedido do usuário): a.prorrog=[{dias,fase,obs,link}] — cadastradas no editor, ao lado das Observações gerais ===== */
@@ -1933,8 +1943,8 @@ function abrir(id){
  $('edHH').querySelectorAll('[data-hh]').forEach(i=>{let x=((v.hh||{})[i.dataset.hh]||{})[i.dataset.hf];if(i.dataset.hf==='h'&&x==null)x=hhPad(i.dataset.hh);delete i.dataset.mao;if(i.dataset.hf==='hr'&&x!=null)i.dataset.mao=1;i.value=x==null?'':x});hhEditor();
  $('coordList').innerHTML=[...new Set(DADOS.auditorias.map(a=>a.coordenador).filter(Boolean).concat(typeof eqNomesFun==='function'?eqNomesFun('Coordenador'):[]))].sort().map(c=>`<option value="${esc(c)}">`).join('');
  $('auxList').innerHTML=[...new Set(DADOS.auditorias.flatMap(a=>[a.auxiliar,a.auxiliar2]).filter(Boolean).concat(typeof eqNomesFun==='function'?eqNomesFun('Auxiliar'):[]))].sort().map(c=>`<option value="${esc(c)}">`).join('');
- camposDoc().forEach(i=>{let x=doc(v,i.dataset.doc)[i.dataset.df];if(i.dataset.df==='prazo'&&!Number.isFinite(x))x=padrao(i.dataset.doc);i.value=x==null?'':x});
- prevLinks();recalcEditor();
+ camposDoc().forEach(i=>{let x=doc(v,i.dataset.doc)[i.dataset.df];if(i.dataset.df==='prazo'&&!Number.isFinite(x))x=padrao(i.dataset.doc,edTipo());i.value=x==null?'':x});
+ $('eTipo').dataset.ant=edTipo();prevLinks();recalcEditor();
  $('ed').showModal();$('edC').scrollTop=0;
 }
 /* Nº da AD não se repete no mesmo ano (pedido do usuário 07/11): compara pelo número (AD 21/... = 21 = AD 021); sem número, pelo texto */
@@ -2108,16 +2118,27 @@ function cfgTab(t){if(t in CFG_GRP)t=CFG_GRP[t][0]
 $('cfgG').onclick=e=>{const b=e.target.closest('[data-grp]');if(b)cfgTab(b.dataset.grp)};
 $('cfgS').onclick=e=>{const b=e.target.closest('[data-tab]');if(b)cfgTab(b.dataset.tab)};
 /* v8.5: tabela de Prazos padrão com inclusão/exclusão de tarefas (cópia de trabalho TC; só vale ao Salvar) */
-let TC={extras:[],ocultas:{}},PZ={},PB={},MOV=new Set(),PZL='av';const STL={};
+let TC={extras:[],ocultas:{}},PZ={},PZT={Desempenho:{},Financeira:{}},PB={},MOV=new Set(),PZL='av';const STL={};
 const normTC=c=>({extras:((c||{}).extras||[]).map(x=>({k:x.k,nome:x.nome,fase:x.fase,apos:x.apos,padrao:x.padrao})),edicoes:Object.fromEntries(Object.entries((c||{}).edicoes||{}).sort()),ocultas:Object.keys((c||{}).ocultas||{}).filter(k=>(c.ocultas||{})[k]).sort()});
-function guardaPP(){$('ppTb').querySelectorAll('[data-pp]').forEach(i=>{PZ[i.dataset.pp]=i.value});$('ppTb').querySelectorAll('[data-pb]').forEach(s=>{PB[s.dataset.pb]=s.value})}
+function guardaPP(){$('ppTb').querySelectorAll('[data-pp]').forEach(i=>{PZ[i.dataset.pp]=i.value});$('ppTb').querySelectorAll('[data-ppt]').forEach(i=>{const[t,k]=i.dataset.ppt.split('|');(PZT[t]=PZT[t]||{})[k]=i.value});$('ppTb').querySelectorAll('[data-pb]').forEach(s=>{PB[s.dataset.pb]=s.value})}
+/* v1.17.0: na Avaliação, 3 colunas de prazo (Conformidade, Desempenho, Financeira). O que se digita em Conformidade se repete nas outras
+   enquanto elas estiverem iguais a ela ("ligadas"); mudar Desempenho/Financeira à mão desliga só aquela célula (fica destacada). */
+function ppCels(d,i,v){const inp=(attr,val,cl,tt)=>`<input class="in pp${cl||''}" type="number" min="-999" max="3650" inputmode="numeric" ${attr} value="${esc(val)}"${tt?` title="${esc(tt)}"`:''}>`;
+ if(!i)return PZL==='av'?'<td colspan="3" class="c"><span class="sub">data inicial</span></td>':'<td><span class="sub">data inicial</span></td>';
+ if(PZL!=='av')return`<td>${inp(`data-pp="${d.k}"`,v)}</td>`;
+ const vt=t=>{const w=(PZT[t]||{})[d.k];return w!==undefined?w:(d.extra&&!Number.isFinite((DADOS.prazosPadrao||{})[d.k])&&!Number.isFinite(((DADOS.prazosPadraoTipo||{})[t]||{})[d.k])?v:padrao(d.k,t))};
+ return`<td class="c">${inp(`data-pp="${d.k}" aria-label="${esc(d.nome)} – Conformidade"`,v)}</td>`+['Desempenho','Financeira'].map(t=>{const x=vt(t),lig=String(x)===String(v);return`<td class="c">${inp(`data-ppt="${t}|${d.k}" data-lig="${lig?1:0}" aria-label="${esc(d.nome)} – ${t}"`,x,lig?'':' pp-dif',lig?'Igual à Conformidade (acompanha o que for digitado nela)':'Diferente da Conformidade ('+v+' dias)')}</td>`}).join('')}
+$('ppTb').addEventListener('input',e=>{const i=e.target;if(PZL!=='av')return;
+ if(i.dataset.pp){const tr=i.closest('tr');tr.querySelectorAll('[data-ppt]').forEach(o=>{if(o.dataset.lig==='1')o.value=i.value;const lig=String(o.value)===String(i.value);o.classList.toggle('pp-dif',!lig);o.title=lig?'Igual à Conformidade (acompanha o que for digitado nela)':'Diferente da Conformidade ('+i.value+' dias)'})}
+ else if(i.dataset.ppt){const c=i.closest('tr').querySelector('[data-pp]'),lig=c&&String(i.value)===String(c.value);i.dataset.lig=lig?1:0;i.classList.toggle('pp-dif',!lig);i.title=lig?'Igual à Conformidade (acompanha o que for digitado nela)':'Diferente da Conformidade ('+(c?c.value:'')+' dias)'}});
 function ppTela(){usaLista(PZL);const L=listaTarefas(TC),ix={};L.forEach((d,i)=>ix[d.k]=i);
  const atual=k=>{const d=DOCS.find(x=>x.k===k);return d&&d.base};
  $('ppTb').innerHTML=L.map((d,i)=>{const b0=d.base;let b=PB[d.k]||(MOV.has(d.k)?b0:atual(d.k))||b0;if(!(ix[b]<i))b=b0;
   const v=PZ[d.k]!==undefined?PZ[d.k]:(d.extra&&!Number.isFinite((DADOS.prazosPadrao||{})[d.k])?d.padrao:padrao(d.k));
   const edb=`<button type="button" class="tf-x tf-e" data-te="${d.k}" title="Editar nome e fase" aria-label="Editar ${esc(d.nome)}">✎</button>`;
   const acao=edb+(protL()[d.k]?`<span class="sub tf-lock" title="Não pode ser excluída: ${esc(protL()[d.k])}">🔒</span>`:`<button type="button" class="tf-x" data-tx="${d.k}" title="Excluir a tarefa da lista" aria-label="Excluir ${esc(d.nome)}">×</button>`);
-  return`<tr${d.extra?' class="tf-nova"':''}><td class="dn">${i+1}. ${esc(d.nome)}${d.extra?' <span class="sub">(incluída)</span>':''}</td><td>${i?`<select class="in pb${b!==b0?' alt':''}" data-pb="${d.k}" title="Tarefa a partir da qual o prazo é contado${b!==b0?' (original: '+esc(L[ix[b0]].nome)+')':''}">${L.slice(0,i).map((x,j)=>`<option value="${x.k}"${x.k===b?' selected':''}>${j+1}. ${esc(x.nome)}</option>`).join('')}</select>`:'<span class="sub">—</span>'}</td><td>${i?`<input class="in pp" type="number" min="-999" max="3650" inputmode="numeric" data-pp="${d.k}" value="${esc(v)}">`:'<span class="sub">data inicial</span>'}</td><td class="c">${acao}</td></tr>`}).join('');
+  return`<tr${d.extra?' class="tf-nova"':''}><td class="dn">${i+1}. ${esc(d.nome)}${d.extra?' <span class="sub">(incluída)</span>':''}</td><td>${i?`<select class="in pb${b!==b0?' alt':''}" data-pb="${d.k}" title="Tarefa a partir da qual o prazo é contado${b!==b0?' (original: '+esc(L[ix[b0]].nome)+')':''}">${L.slice(0,i).map((x,j)=>`<option value="${x.k}"${x.k===b?' selected':''}>${j+1}. ${esc(x.nome)}</option>`).join('')}</select>`:'<span class="sub">—</span>'}</td>${ppCels(d,i,v)}<td class="c">${acao}</td></tr>`}).join('');
+ $('ppTh').innerHTML=PZL==='av'?'<tr><th rowspan="2">Tarefa</th><th rowspan="2">Conta a partir de</th><th colspan="3" class="c">Prazo padrão (dias)</th><th rowspan="2" class="c">Ações</th></tr><tr>'+PZ_TIPOS.map(t=>`<th class="c pp-t">${t}</th>`).join('')+'</tr>':'<tr><th>Tarefa</th><th>Conta a partir de</th><th>Prazo padrão (dias)</th><th class="c">Ações</th></tr>';
  const AP_=Object.assign({},...Object.entries(TC.edicoes||{}).filter(([,e])=>e&&e.apos).map(([k,e])=>({[k]:e.apos})),...TC.extras.map(x=>({[x.k]:x.apos})));
  const depende=k=>{let a=k,n=0;while(AP_[a]&&n++<99){if(AP_[a]===EDK)return true;a=AP_[a]}return false};
  const ex=EDK&&L[0].k!==EDK?{apos:(L[ix[EDK]-1]||{}).k}:null;
@@ -2161,10 +2182,10 @@ $('tfAdd').onclick=()=>{usaLista(PZL);const n=$('tfNome').value.trim(),pz=parseI
   if(Number.isFinite(pz))PZ[EDK]=String(pz);tfModo('');ppTela();return}const k='t'+Date.now().toString(36);TC.extras.push({k,nome:n,fase:$('tfFase').value,apos:$('tfApos').value,padrao:pz});PZ[k]=String(pz);
  $('tfNome').value='';$('tfPz').value='';ppTela()};
 /* v9.0: Prazos padrão de Avaliação e de Assessoramento usam a mesma tela; cada lista guarda sua cópia de trabalho (STL) até o Salvar */
-function stGuarda(){guardaPP();STL[PZL]={TC,PZ,PB,MOV}}
+function stGuarda(){guardaPP();STL[PZL]={TC,PZ,PZT,PB,MOV}}
 function stCarrega(k){PZL=k;usaLista(k);const s=STL[k];
- if(s)({TC,PZ,PB,MOV}=s);else{TC=JSON.parse(JSON.stringify(normTC(cfgL().tarefasCfg)));TC.ocultas=Object.fromEntries(TC.ocultas.map(x=>[x,true]));PZ={};PB={};MOV=new Set()}
- const as=k!=='av';$('pzQual').innerHTML=k==='as'?'Estes prazos valem para as consultorias de <b>Assessoramento</b>.':k==='tr'?'Estes prazos valem para as consultorias de <b>Treinamento</b>.':'Estes prazos valem para as auditorias de <b>Avaliação</b>.';$('pzQual').classList.toggle('as',as);
+ if(s)({TC,PZ,PZT,PB,MOV}=s);else{TC=JSON.parse(JSON.stringify(normTC(cfgL().tarefasCfg)));TC.ocultas=Object.fromEntries(TC.ocultas.map(x=>[x,true]));PZ={};PZT={Desempenho:{},Financeira:{}};PB={};MOV=new Set()}
+ const as=k!=='av';$('pzQual').innerHTML=k==='as'?'Estes prazos valem para as consultorias de <b>Assessoramento</b>.':k==='tr'?'Estes prazos valem para as consultorias de <b>Treinamento</b>.':'Estes prazos valem para as auditorias de <b>Avaliação</b>, por tipo. O que você digitar em <b>Conformidade</b> se repete em Desempenho e Financeira; para um prazo diferente, troque na coluna do tipo (fica destacado).';$('pzQual').classList.toggle('as',as);
  $('tfInicio').textContent=k==='as'?'Início da consultoria':k==='tr'?'Início do treinamento':'Início da auditoria';
  tfModo('');ppTela()}
 function ppTroca(k){if(k===PZL&&STL[k])return;if(STL[PZL]||$('ppTb').children.length)stGuarda();stCarrega(k)}
@@ -2198,13 +2219,16 @@ function salvaLista(k,st){usaLista(k);const C=cfgL(),nb=st.PB,auds=DADOS.auditor
  const B={};DOCS.slice(1).forEach(d=>{const b=nb[d.k];if(b&&IDX[b]<IDX[d.k]&&b!==BASE0[d.k])B[d.k]=b});
  /* bases trocadas antes para tarefas que agora estão fora da lista continuam guardadas */
  Object.entries(C.basesPadrao||{}).forEach(([x,b])=>{if(IDX[x]===undefined)B[x]=b});
- if(listaMudou||JSON.stringify(B)!==antB||DOCS.slice(1).some(d=>pz[d.k]!==padrao(d.k))){C.basesPadrao=B;C.prazosPadrao=Object.assign({},C.prazosPadrao||{},pz);C.prazosPadraoEm=new Date().toISOString()}
+ /* v1.17.0: Desempenho e Financeira guardam só o que difere da Conformidade */
+ let PT=null;if(k==='av'){PT={};['Desempenho','Financeira'].forEach(t=>{const o={},W=(st.PZT||{})[t]||{};DOCS.slice(1).forEach(d=>{let v=parseInt(W[d.k],10);if(!Number.isFinite(v))v=padrao(d.k,t);if(v!==pz[d.k])o[d.k]=v});if(Object.keys(o).length)PT[t]=o})}
+ const ptMudou=!!PT&&JSON.stringify(PT)!==JSON.stringify(C.prazosPadraoTipo||{});
+ if(listaMudou||ptMudou||JSON.stringify(B)!==antB||DOCS.slice(1).some(d=>pz[d.k]!==padrao(d.k,''))){C.basesPadrao=B;C.prazosPadrao=Object.assign({},C.prazosPadrao||{},pz);if(PT)C.prazosPadraoTipo=PT;C.prazosPadraoEm=new Date().toISOString()}
  aplicaBases();usaLista(k);
  if(listaMudou||JSON.stringify(B)!==antB){const agora=new Date().toISOString();
   auds.forEach((a,ix)=>{const P=ant[ix],Pn={};let m=false;
    DOCS.forEach((d,i)=>{const x=a.docs[d.k]=a.docs[d.k]||{};if(!i){Pn[d.k]=x.plan||'';return}
     const b=Pn[d.base];let alvo=antVis.has(d.k)?P[d.k]:'';
-    if(!alvo&&b)alvo=somaDias(b,Number.isFinite(x.prazo)?x.prazo:padrao(d.k));
+    if(!alvo&&b)alvo=somaDias(b,Number.isFinite(x.prazo)?x.prazo:padrao(d.k,a.tipo));
     if(alvo&&b){const n=dias(alvo,b);if(n!==x.prazo){x.prazo=n;m=true}}
     Pn[d.k]=alvo||''});
    /* tarefa nova num ponto já ultrapassado: realizada = prevista, com observação */
